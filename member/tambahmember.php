@@ -6,17 +6,38 @@ if (!isset($_SESSION['admin'])) {
     exit();
 }
 
+ini_set('display_errors', '1');
+ini_set('display_startup_errors', '1');
+error_reporting(E_ALL);
+
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $nama = $_POST["nama"];
     $no_tlpn = $_POST["no_tlpn"];
-    $point = $_POST["point"]; // Point, bisa 0 atau nilai tertentu
-    $email = $_POST["email"];
-    $status = $_POST["status"]; // Menyimpan status dari form
+    // $status = $_POST["status"]; // Menyimpan status dari form
+
+    // Cek duplikat
+    $cek = $koneksi->prepare("SELECT id FROM member WHERE no_tlpn = ?");
+    if (!$cek) {
+        die("Prepare failed: " . $koneksi->error);
+    }
+    $cek->bind_param("s", $no_tlpn);
+    $cek->execute();
+    $cek->store_result();
+    if ($cek->num_rows > 0) {
+        echo "<script>alert('Nomer Telepon sudah terdaftar!'); window.location.href='tambahmember.php';</script>";
+        $cek->close();
+        exit;
+    }
+
 
     // Simpan ke database
-    $sql = "INSERT INTO member (nama, no_tlpn, point, email, status) VALUES (?, ?, ?, ?, ?)";
+    // $sql = "INSERT INTO member (nama, no_tlpn, point, email, status) VALUES (?, ?, ?, ?, ?)";
+    // $stmt = $koneksi->prepare($sql);
+    // $stmt->bind_param("ssiss", $nama, $no_tlpn, $point, $email, $status);
+
+    $sql = "INSERT INTO member (nama, no_tlpn) VALUES (?, ?)";
     $stmt = $koneksi->prepare($sql);
-    $stmt->bind_param("ssiss", $nama, $no_tlpn, $point, $email, $status);
+    $stmt->bind_param("ss", $nama, $no_tlpn);
 
     if ($stmt->execute()) {
         echo "<script>alert('Member berhasil ditambahkan!'); window.location.href='member.php';</script>";
@@ -28,52 +49,54 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 }
 ?>
 
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Shop Dashboard</title>
+    <title>Apotek Sehat - Admin Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        /* Reset dasar */
-        * { margin: 0; padding: 0; }
+        :root {
+            --primary: #1a7f8a;
+            --secondary: #5cb8a7;
+            --accent: #f5a623;
+            --light: #f8f9fa;
+            --dark: #343a40;
+        }
 
         body {
-            display: flex;
-            font-family: Arial, sans-serif;
-            background: #f4f4f4;
-            color: #333;
+            font-family: 'Poppins', sans-serif;
+            background-color: #f5f7fa;
         }
 
-        /* SIDEBAR */
         .sidebar {
-            width: 250px;
-            background: #4CAF50;
+            background: linear-gradient(180deg, var(--primary) 0%, #0d5e69 100%);
+            box-shadow: 4px 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .nav-item {
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+
+        .nav-item:hover,
+        .nav-item.active {
+            background-color: rgba(255, 255, 255, 0.1);
+            border-left: 3px solid var(--accent);
+        }
+
+        .table-container {
+            background: white;
             padding: 20px;
-            color: white;
-            min-height: 100vh;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            margin-top: 20px;
         }
-
-        .sidebar h2 { margin-bottom: 20px; }
-        .sidebar ul { list-style: none; }
-        .sidebar li {
-            padding: 30px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            border-radius: 50px;
-            transition: background 0.3s;
-        }
-        .sidebar li:hover { background: rgba(255, 255, 255, 0.2); }
-        .sidebar .active { background: white; color: #4CAF50; }
-
-        .main-content {
-            flex: 1;
-            padding: 20px;
-        }
-
-        .main-content h1 { margin-bottom: 20px; }
 
         .form-container {
             background: white;
@@ -91,8 +114,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             margin-bottom: 10px;
         }
 
-        .form-group label { flex: 1; margin-right: 10px; }
-        .form-group input, .form-group select {
+        .form-group label {
+            flex: 1;
+            margin-right: 10px;
+        }
+
+        .form-group input {
             flex: 2;
             padding: 8px;
             border: 1px solid #ccc;
@@ -117,82 +144,125 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             color: white;
         }
 
-        .btn.submit {
-            background: #4CAF50;
-            color: white;
-        }
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 80px;
+                overflow: hidden;
+            }
 
-        .profile-picture {
-            font-size: 80px;
-            background: #eee;
-            width: 65px;
-            height: 60px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-            margin: 10px;
+            .sidebar .nav-text {
+                display: none;
+            }
         }
     </style>
 </head>
 
-<body>
-    <!-- SIDEBAR -->
-    <div class="sidebar">
-        <a href="profil.php" style="text-decoration: none; color: inherit;">
-            <div style="display: flex; align-items: center; gap: 10px;">
+<body class="flex h-screen">
+    <!-- Sidebar -->
+    <div class="sidebar w-64 text-white flex flex-col">
+        <div href="profil.php" class="p-6 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-full bg-white flex items-center justify-center">
                 <img class="profile-picture" src="../uploads/<?= htmlspecialchars($_SESSION['admin']['gambar']); ?>" alt="Profile Image">
-                <h2><?= htmlspecialchars($_SESSION['admin']['nama']); ?></h2>
             </div>
-        </a>
-        <ul>
-            <li onclick="window.location.href='../dashbord.php'">🏠 Dashboard</li>
-            <li onclick="window.location.href='../kategori/kategori.php'">📂 Kategori</li>
-            <li class="active">👥 Member</li>
-            <li onclick="window.location.href='../admin/admin.php'">👥 Admin</li>
-            <li onclick="window.location.href='../produk/produk.php'">📦 Produk</li>
-            <li onclick="window.location.href=''">💰 Transaksi</li>
-            <li onclick="window.location.href='../diskon/diskon.php'"> Diskon</li>
-            <li onclick="window.location.href='../logout.php'">🚪 Quit</li>
-        </ul>
-    </div>
+            <div class="font-medium">
+                <h2><?= htmlspecialchars($_SESSION['admin']['nama']); ?></h2>
+                <div class="text-sm opacity-70"><?= htmlspecialchars($_SESSION['admin']['role']); ?></div>
+            </div>
+        </div>
 
-    <!-- MAIN CONTENT -->
-    <div class="main-content">
-        <h1 style="display: flex; justify-content: center;">Shop Name</h1>
+        <!-- Navigation Menu -->
+        <nav class="flex-1 px-4 space-y-2">
+            <a href="../admin/admin.php" class="nav-item flex items-center px-4 py-3 rounded-lg text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+                <span class="nav-text ml-3">Staff</span>
+            </a>
+            <a href="member.php" class="nav-item active flex items-center px-4 py-3 rounded-lg text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                </svg>
+                <span class="nav-text ml-3">Member</span>
+            </a>
+            <a href="../kategori/kategori.php" class="nav-item flex items-center px-4 py-3 rounded-lg text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                <span class="nav-text ml-3">Kategori Obat</span>
+            </a>
+            <a href="../produk/produk.php" class="nav-item flex items-center px-4 py-3 rounded-lg text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2H5a2 2 0 01-2-2v2m0 0h10" />
+                </svg>
+                <span class="nav-text ml-3">Stok Obat</span>
+            </a>
+            <a href="../transaksi/transaksi.php" class="nav-item flex items-center px-4 py-3 rounded-lg text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+                <span class="nav-text ml-3">Transaksi</span>
+            </a>
+            <a href="../dashbord.php" class="nav-item flex items-center px-4 py-3 rounded-lg text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                </svg>
+                <span class="nav-text ml-3">Dashboard</span>
+            </a>
+        </nav>
 
-        <div class="form-container">
-            <h2 style="margin-bottom: 10px;">Tambah Member</h2>
-            <form method="POST" action="">
-                <div class="form-group">
-                    <label>Nama:</label>
-                    <input type="text" name="nama" required><br>
-                </div>
-                <div class="form-group">
-                    <label>No Telepon:</label>
-                    <input type="text" name="no_tlpn" required><br>
-                </div>
-                <div class="form-group">
-                    <label>Poin:</label>
-                    <input type="number" name="point" value="0"><br> <!-- Default poin 0 -->
-                </div>
-                <div class="form-group">
-                    <label>Email:</label>
-                    <input type="email" name="email" required><br>
-                </div>
-                <div class="form-group">
-                    <label>Status:</label>
-                    <select name="status" required>
-                        <option value="aktif">Aktif</option>
-                        <option value="tidak_aktif">Tidak Aktif</option>
-                    </select><br>
-                </div>
-                <div class="buttons">
-                    <button class="btn back" onclick="window.location.href='member.php'">Back</button>
-                    <button type="submit" class="btn submit">Tambah</button>
-                </div>
-            </form>
+        <!-- Logout -->
+        <div class="p-4">
+            <a href="../login/logout.php" class="flex items-center px-4 py-3 rounded-lg text-white bg-red-500 hover:bg-red-600 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                <span class="nav-text ml-3">Keluar</span>
+            </a>
         </div>
     </div>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+        <!-- Top Bar -->
+        <header class="bg-white shadow-sm">
+            <div class="flex items-center justify-between px-6 py-4">
+                <h1 class="text-2xl font-semibold text-gray-800">Dashboard Apotek</h1>
+                <div class="flex items-center space-x-4">
+                    <a href="profil.php" class="flex items-center space-x-2">
+                        <img src="../uploads/<?= htmlspecialchars($_SESSION['admin']['gambar']); ?>" alt="Foto profil admin apotek dengan jas lab putih" class="w-10 h-10 rounded-full">
+                        <span class="font-medium">Admin Apotek</span>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- Dashboard Content -->
+        <main class="flex-1 overflow-y-auto p-6 bg-gray-100">
+            <div class="max-w-2xl mx-auto bg-white p-8 rounded-xl shadow-md">
+                <h2 class="text-2xl font-bold mb-6">Tambah Member</h2>
+                <form method="POST" action="" enctype="multipart/form-data" class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Nama</label>
+                        <input type="text" name="nama" value="<?= htmlspecialchars($nama ?? '') ?>" required
+                            class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">No Tlpn</label>
+                        <input type="text" name="no_tlpn" value="<?= htmlspecialchars($no_tlpn ?? '') ?>" required
+                            class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    </div>
+                    <div class="flex justify-between mt-6">
+                        <button type="button" onclick="window.location.href='member.php'"
+                            class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition">Kembali</button>
+                        <button type="submit"
+                            class="px-4 py-2 bg-teal-600 text-white rounded-md hover:bg-teal-700 transition">Tambah</button>
+                    </div>
+                </form>
+            </div>
+        </main>
+
+
+    </div>
 </body>
+
 </html>

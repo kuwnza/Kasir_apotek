@@ -2,7 +2,7 @@
 $host = "localhost";
 $user = "root";
 $pass = "";
-$db   = "kasir1";
+$db   = "apotek_k";
 
 $koneksi = mysqli_connect($host, $user, $pass, $db);
 if (!$koneksi) {

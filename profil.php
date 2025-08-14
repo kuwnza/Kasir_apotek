@@ -130,7 +130,7 @@ $total_transaksi = $result_transaksi->fetch_assoc()['total_transaksi'];
         .profile-info {
             display: flex;
             justify-content: space-between;
-            margin-top: 20px;
+            margin-top: 10px;
             border-top: 1px solid #ddd;
             padding-top: 20px;
         }
@@ -150,6 +150,15 @@ $total_transaksi = $result_transaksi->fetch_assoc()['total_transaksi'];
             color: #333;
             margin-top: 5px;
         }
+
+        .btn-edit {
+            background: gold;
+            color: black;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
     </style>
 </head>
 
@@ -161,12 +170,13 @@ $total_transaksi = $result_transaksi->fetch_assoc()['total_transaksi'];
             <h2><?= htmlspecialchars($admin['nama']); ?></h2>
         </div>
         <ul>
+            <?php if ($_SESSION['admin']['role'] === 'super_admin' || $_SESSION['admin']['role'] === 'admin') : ?>
             <li onclick="window.location.href='dashbord.php'">🏠 Dashboard</li>
-            <li onclick="window.location.href='kategori/kategori.php'">📂 Kategori</li>
-            <li onclick="window.location.href='member/member.php'">👥 Member</li>
-            <li onclick="window.location.href='admin/admin.php'">👥 Admin</li>
-            <li onclick="window.location.href='produk/produk.php'">📦 Produk</li>
-            <li onclick="window.location.href='transaksi/transaksi.php'">💰 Transaksi</li>
+            <li onclick="window.location.href='../kategori/kategori.php'">📂 Kategori</li>                <li onclick="window.location.href='../member/member.php'">👥 Member</li>
+            <li onclick="window.location.href='../admin/admin.php'">👥 Admin</li>
+            <li onclick="window.location.href='../produk/produk.php'">📦 Produk</li>
+            <li onclick="window.location.href='../transaksi/transaksi.php'">💰 Transaksi</li>
+            <?php endif; ?>
             <li onclick="window.location.href='keranjang/keranjang.php'">🛒 Keranjang</li>
             <li onclick="window.location.href='logout.php'">🚪 Quit</li>
         </ul>
@@ -178,6 +188,10 @@ $total_transaksi = $result_transaksi->fetch_assoc()['total_transaksi'];
         <div class="profile-card">
             <img class="profile-profil" src="uploads/<?= htmlspecialchars($admin['gambar']); ?>" alt="Profile Picture">
             <h2><?= htmlspecialchars($admin['nama']); ?></h2>
+            <p><?= htmlspecialchars($admin['role']); ?></p>
+            <p><?= htmlspecialchars($admin['email']); ?></p>
+            <p><?= htmlspecialchars($admin['no_tlpn']); ?></p>
+            <a href="admin/editadmin.php?id=<?= $_SESSION['admin']['id'] ?>"><button class="btn-edit"> edit</button></a>
             <div class="profile-info">
                 <div class="info-box">
                     <p>Produk</p>
@@ -189,7 +203,7 @@ $total_transaksi = $result_transaksi->fetch_assoc()['total_transaksi'];
                 </div>
                 <div class="info-box">
                     <p>Terdaftar</p>
-                    <h3><?= date('d M Y', strtotime($admin['created_at'])); ?></h3>
+                    <h3><?= date('d M Y', strtotime($admin['terdaftar'])); ?></h3>
                 </div>
             </div>
         </div>

@@ -4,12 +4,18 @@ include "../koneksi.php"; // Pastikan file koneksi dimasukkan
 if (isset($_GET["id"])) {
     $id = $_GET["id"];
 
-    // Pastikan koneksi ke database tersedia
-    if (!$koneksi) {
-        die("Koneksi database tidak tersedia.");
+    // Cek apakah kategori masih digunakan oleh produk
+    $cek = $koneksi->prepare("SELECT COUNT(*) AS total FROM produk WHERE kategori_id = ?");
+    $cek->bind_param("i", $id);
+    $cek->execute();
+    $result = $cek->get_result()->fetch_assoc();
+
+    if ($result['total'] > 0) {
+        echo "<script>alert('Gagal menghapus! Kategori masih digunakan oleh produk.'); location.href='kategori.php';</script>";
+        exit();
     }
 
-    // Query hapus data berdasarkan ID
+    // Jika tidak digunakan, lanjutkan penghapusan
     $sql = "DELETE FROM kategori WHERE id = ?";
     $stmt = $koneksi->prepare($sql);
     $stmt->bind_param("i", $id);
@@ -20,8 +26,8 @@ if (isset($_GET["id"])) {
         echo "<script>alert('Gagal menghapus data!'); location.href='kategori.php';</script>";
     }
 
-    $stmt->close(); // Tutup statement
-    $koneksi->close(); // Tutup koneksi database
+    $stmt->close();
+    $koneksi->close();
 } else {
     echo "<script>alert('ID tidak ditemukan!'); location.href='kategori.php';</script>";
 }
